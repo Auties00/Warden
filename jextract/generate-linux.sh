@@ -34,6 +34,7 @@ PKG="com.github.auties00.warden.internal.bindings.linux"
   -t "$PKG" \
   --header-class-name Fido2 \
   --output "$OUT" \
+  -l :libfido2.so.1 \
   --include-function fido_init \
   --include-function fido_strerr \
   --include-function fido_assert_new \

@@ -49,7 +49,6 @@ final class LinuxPasskeyAuthenticator extends BasePasskeyAuthenticator {
     LinuxPasskeyAuthenticator() throws PasskeyException {
         super(Platform.LINUX);
         try {
-            System.loadLibrary("fido2");
             Fido2.fido_init(0);
         } catch (Throwable throwable) {
             throw new PasskeyUnavailableException("libfido2 is unavailable", throwable);

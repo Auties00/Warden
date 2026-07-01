@@ -39,6 +39,7 @@ PKG="com.github.auties00.warden.internal.bindings.macos"
   --output "$OUT" \
   -F "$SDK/System/Library/Frameworks" \
   -I "$SDK/usr/include" \
+  -l :libobjc.A.dylib \
   --include-function objc_getClass \
   --include-function sel_registerName \
   --include-function dlopen \

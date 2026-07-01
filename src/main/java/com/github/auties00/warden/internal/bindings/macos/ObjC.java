@@ -36,7 +36,10 @@ public final class ObjC {
 
     private static final Linker LINKER = Linker.nativeLinker();
 
-    static final SymbolLookup SYMBOL_LOOKUP = SymbolLookup.loaderLookup()
+    static final Arena LIBRARY_ARENA = Arena.ofAuto();
+
+    static final SymbolLookup SYMBOL_LOOKUP = SymbolLookup.libraryLookup("libobjc.A.dylib", LIBRARY_ARENA)
+            .or(SymbolLookup.loaderLookup())
             .or(LINKER.defaultLookup());
 
     private static final MemorySegment OBJC_MSG_SEND = SYMBOL_LOOKUP.findOrThrow("objc_msgSend");
