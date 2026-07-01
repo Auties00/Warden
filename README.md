@@ -39,12 +39,7 @@ try {
     send(assertion.authenticatorData(), assertion.clientDataJson(),
          assertion.signature(), assertion.credentialId(), assertion.userHandle());
 } catch (PasskeyException failure) {
-    switch (failure) {
-        case PasskeyNotAllowedException e -> {}  // cancelled, timed out, or no usable credential
-        case PasskeyConstraintException e -> {}  // requested user verification couldn't be satisfied
-        case PasskeyFailedException e     -> {}  // a genuine platform failure
-        case PasskeyUnavailableException e -> {} // the backend couldn't be initialised
-    }
+    // See the outcomes section
 }
 ```
 
