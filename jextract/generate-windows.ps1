@@ -1,9 +1,9 @@
 # Regenerates the Windows FFM bindings for Warden via jextract. Output lands in
-# src/main/java/com/github/auties00/warden/internal/bindings/windows/, where
-# WindowsPasskeyAuthenticator consumes it.
+# src/main/java/com/github/auties00/warden/backend/windows/bindings/, where
+# WindowsAuthenticator consumes it.
 #
 # These bind to the OS-provided webauthn.dll, so nothing is downloaded or vendored:
-# WindowsPasskeyAuthenticator calls System.loadLibrary("webauthn") so the generated
+# WindowsAuthenticator calls System.loadLibrary("webauthn") so the generated
 # SymbolLookup.loaderLookup() resolves the exports.
 #
 # MUST be run on Windows via PowerShell: jextract reads the local Windows SDK headers,
@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = (Resolve-Path (Join-Path $dir '..')).Path
 $out = Join-Path $root 'src/main/java'
-$pkg = 'com.github.auties00.warden.internal.bindings.windows'
+$pkg = 'com.github.auties00.warden.backend.windows.bindings'
 
 if ($env:JEXTRACT_HOME) {
     $jextract = Join-Path $env:JEXTRACT_HOME 'bin/jextract.bat'
@@ -57,6 +57,8 @@ $sdk = $sdkVersion.FullName
     --include-function WebAuthNGetApiVersionNumber `
     --include-function WebAuthNGetCancellationId `
     --include-function WebAuthNCancelCurrentOperation `
+    --include-function WebAuthNGetAuthenticatorList `
+    --include-function WebAuthNFreeAuthenticatorList `
     --include-struct _WEBAUTHN_CLIENT_DATA `
     --include-struct _WEBAUTHN_ASSERTION `
     --include-struct _WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS `
@@ -69,6 +71,8 @@ $sdk = $sdkVersion.FullName
     --include-struct _WEBAUTHN_HMAC_SECRET_SALT `
     --include-struct _WEBAUTHN_HMAC_SECRET_SALT_VALUES `
     --include-struct _WEBAUTHN_CRED_WITH_HMAC_SECRET_SALT `
+    --include-struct _WEBAUTHN_AUTHENTICATOR_DETAILS `
+    --include-struct _WEBAUTHN_AUTHENTICATOR_DETAILS_LIST `
     --include-struct _GUID `
     --include-constant WEBAUTHN_HASH_ALGORITHM_SHA_256 `
     --include-constant WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY `
@@ -86,4 +90,4 @@ $sdk = $sdkVersion.FullName
 if ($LASTEXITCODE -ne 0) {
     throw "jextract failed with exit code $LASTEXITCODE"
 }
-Write-Host "wrote $out/com/github/auties00/warden/internal/bindings/windows/"
+Write-Host "wrote $out/com/github/auties00/warden/backend/windows/bindings/"

@@ -4,14 +4,15 @@
 
     <groupId>com.github.auties00</groupId>
     <artifactId>warden</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
 
     <name>${project.groupId}:${project.artifactId}</name>
     <description>Warden is a tiny, dependency-free, cross-platform library that runs the operating system's
         native passkey (WebAuthn) assertion ceremony from Java. It drives Windows Hello through webauthn.dll,
-        macOS through AuthenticationServices, and Linux through libfido2, signing a server challenge with a
-        platform, synced, or roaming passkey and returning the assertion.
+        macOS through AuthenticationServices, and Linux through libfido2, reaches roaming security keys over CTAP
+        and a nearby phone through its own cross-device hybrid (caBLE) transport, and signs a server challenge with
+        a platform, synced, or roaming passkey to return the assertion.
     </description>
     <url>https://github.com/Auties00/Warden</url>
 
@@ -38,7 +39,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <java.version>23</java.version>
+        <java.version>25</java.version>
         <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
         <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
         <maven.source.plugin.version>3.3.1</maven.source.plugin.version>
@@ -46,6 +47,8 @@
         <maven.gpg.plugin.version>3.2.7</maven.gpg.plugin.version>
         <central.publishing.plugin.version>0.7.0</central.publishing.plugin.version>
         <junit.version>5.11.4</junit.version>
+        <zxing.version>3.5.3</zxing.version>
+        <qrterminal.version>3.0</qrterminal.version>
     </properties>
 
     <dependencies>
@@ -53,6 +56,19 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Manual harness only (Playground): render the hybrid-transport QR code in the terminal. -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>${zxing.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.github.auties00</groupId>
+            <artifactId>qr-terminal</artifactId>
+            <version>${qrterminal.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -66,6 +82,22 @@
                 <configuration>
                     <release>${java.version}</release>
                 </configuration>
+                <executions>
+                    <execution>
+                        <!-- The Playground harness opens the hybrid QR image with java.awt.Desktop / ImageIO.
+                             Grant the test-patched module access to java.desktop without requiring it from the
+                             shipped module (which uses no AWT). -->
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>--add-modules</arg>
+                                <arg>java.desktop</arg>
+                                <arg>--add-reads</arg>
+                                <arg>com.github.auties00.warden=java.desktop</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -79,6 +111,30 @@
     </build>
 
     <profiles>
+        <!-- On CI (GitHub Actions sets CI=true) run the tests with Warden's logging at TRACE, so a failing
+             build leaves a full diagnostic trace. Local `mvn test` stays quiet. -->
+        <profile>
+            <id>ci</id>
+            <activation>
+                <property>
+                    <name>env.CI</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <warden.log.level>TRACE</warden.log.level>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
         <profile>
             <id>sign</id>
             <activation>
@@ -120,8 +176,10 @@
                         <configuration>
                             <release>${java.version}</release>
                             <failOnError>true</failOnError>
-                            <!-- Skip the jextract-generated bindings: they are internal and not part of the API -->
-                            <excludePackageNames>com.github.auties00.warden.internal.bindings:com.github.auties00.warden.internal.bindings.*</excludePackageNames>
+                            <!-- Document only the exported API; the backends, WebAuthn/CTAP helpers, hybrid
+                                 transport, native bindings, and logging support are internal (public only for
+                                 cross-package access within the module, never exported). -->
+                            <excludePackageNames>com.github.auties00.warden.backend:com.github.auties00.warden.backend.*:com.github.auties00.warden.webauthn:com.github.auties00.warden.hybrid:com.github.auties00.warden.hybrid.*:com.github.auties00.warden.util</excludePackageNames>
                             <!-- Register the JDK-standard custom block tags so the doclet does not reject them -->
                             <tags>
                                 <tag>

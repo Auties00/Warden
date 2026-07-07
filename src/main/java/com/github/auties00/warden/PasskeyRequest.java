@@ -1,5 +1,9 @@
 package com.github.auties00.warden;
 
+import com.github.auties00.warden.util.JsonSink;
+import com.github.auties00.warden.util.JsonSizer;
+import com.github.auties00.warden.util.JsonWriter;
+
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Objects;
@@ -124,34 +128,42 @@ public record PasskeyRequest(String relyingPartyId, byte[] challenge, byte[][] a
      *
      * @return the {@code navigator.credentials.get} options as a JSON string
      */
-    public String toWebAuthnGetJson() { // Done manually so we don't need a JSON dependency
-        var json = new StringBuilder(128)
-                .append("{\"publicKey\":{\"challenge\":\"")
-                .append(BASE64URL.encodeToString(challenge))
-                .append("\",\"rpId\":\"");
-        escapeInto(json, relyingPartyId);
-        json.append("\",\"userVerification\":\"")
-                .append(userVerification.wireValue())
-                .append("\",\"timeout\":")
-                .append(timeout.toMillis());
+    public String toWebAuthnGetJson() {
+        var sizer = new JsonSizer();
+        encodeWebAuthnGet(sizer);
+        var json = new JsonWriter(sizer.size());
+        encodeWebAuthnGet(json);
+        return json.toString();
+    }
+
+    private void encodeWebAuthnGet(JsonSink json) {
+        json.beginObject()
+                .beginObject("publicKey")
+                    .field("challenge", BASE64URL.encodeToString(challenge))
+                    .field("rpId", relyingPartyId)
+                    .field("userVerification", userVerification.wireValue())
+                    .field("timeout", timeout.toMillis());
         if (allowedCredentialIds.length > 0) {
-            json.append(",\"allowCredentials\":[");
-            for (var i = 0; i < allowedCredentialIds.length; i++) {
-                if (i > 0) {
-                    json.append(',');
-                }
-                json.append("{\"type\":\"public-key\",\"id\":\"")
-                        .append(BASE64URL.encodeToString(allowedCredentialIds[i]))
-                        .append("\"}");
+            json.beginArray("allowCredentials");
+            for (var id : allowedCredentialIds) {
+                json.beginObject()
+                        .field("type", "public-key")
+                        .field("id", BASE64URL.encodeToString(id))
+                        .endObject();
             }
-            json.append(']');
+            json.endArray();
         }
         if (prfEvalFirst != null) {
-            json.append(",\"extensions\":{\"prf\":{\"eval\":{\"first\":\"")
-                    .append(BASE64URL.encodeToString(prfEvalFirst))
-                    .append("\"}}}");
+            json.beginObject("extensions")
+                    .beginObject("prf")
+                        .beginObject("eval")
+                            .field("first", BASE64URL.encodeToString(prfEvalFirst))
+                        .endObject()
+                    .endObject()
+                .endObject();
         }
-        return json.append("}}").toString();
+        json.endObject()   // publicKey
+                .endObject(); // document root
     }
 
     /**
@@ -184,30 +196,5 @@ public record PasskeyRequest(String relyingPartyId, byte[] challenge, byte[][] a
             copy[i] = Objects.requireNonNull(ids[i], "allowedCredentialIds must not contain null").clone();
         }
         return copy;
-    }
-
-    /**
-     * Appends {@code value} to {@code out}, escaping the characters JSON strings require to be escaped.
-     */
-    private static void escapeInto(StringBuilder out, String value) {
-        for (var i = 0; i < value.length(); i++) {
-            var c = value.charAt(i);
-            switch (c) {
-                case '"' -> out.append("\\\"");
-                case '\\' -> out.append("\\\\");
-                case '\b' -> out.append("\\b");
-                case '\f' -> out.append("\\f");
-                case '\n' -> out.append("\\n");
-                case '\r' -> out.append("\\r");
-                case '\t' -> out.append("\\t");
-                default -> {
-                    if (c < 0x20) {
-                        out.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        out.append(c);
-                    }
-                }
-            }
-        }
     }
 }

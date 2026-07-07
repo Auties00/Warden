@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
 # Regenerates the Linux FFM bindings for Warden via jextract. Output lands in
-# src/main/java/com/github/auties00/warden/internal/bindings/linux/.
+# src/main/java/com/github/auties00/warden/backend/linux/bindings/.
 #
-# These bind to libfido2, so nothing is vendored: LinuxPasskeyAuthenticator calls
-# System.loadLibrary("fido2") and the generated SymbolLookup.loaderLookup() resolves
-# the exports. libfido2's handle types (fido_dev_t, fido_assert_t, fido_dev_info_t) are
-# opaque, so only functions are emitted; no struct layouts are needed.
+# These bind to libfido2 (roaming security keys) and libdbus (BlueZ, for the hybrid
+# transport's BLE advertisement scan), so nothing is vendored: the generated
+# SymbolLookup.libraryLookup(...) resolves the exports at runtime. libfido2's handle
+# types (fido_dev_t, fido_assert_t, fido_dev_info_t) are opaque, so only functions are
+# emitted for it; no struct layouts are needed.
 #
-# MUST be run on Linux with the libfido2 development headers installed
-# (Debian/Ubuntu: libfido2-dev).
+# MUST be run on Linux with the libfido2 and libdbus development headers installed
+# (Debian/Ubuntu: libfido2-dev libdbus-1-dev).
 #
 # Prerequisites: jextract 22+ on PATH (or JEXTRACT_HOME set).
 #
@@ -28,7 +29,7 @@ fi
 [ -n "$JEXTRACT" ] && [ -f "$JEXTRACT" ] || { echo "jextract not found; set JEXTRACT_HOME or add to PATH" >&2; exit 1; }
 
 OUT="$ROOT/src/main/java"
-PKG="com.github.auties00.warden.internal.bindings.linux"
+PKG="com.github.auties00.warden.backend.linux.bindings"
 
 "$JEXTRACT" \
   -t "$PKG" \
@@ -66,6 +67,7 @@ PKG="com.github.auties00.warden.internal.bindings.linux"
   --include-function fido_dev_info_manifest \
   --include-function fido_dev_info_ptr \
   --include-function fido_dev_info_path \
+  --include-function fido_dev_info_product \
   --include-constant FIDO_OK \
   --include-constant FIDO_OPT_OMIT \
   --include-constant FIDO_OPT_FALSE \
@@ -85,3 +87,33 @@ PKG="com.github.auties00.warden.internal.bindings.linux"
   "$DIR/warden_linux.h"
 
 echo "wrote $OUT/${PKG//.//}/Fido2.java"
+
+# libdbus, for the hybrid transport's BLE advertisement scan through BlueZ (LinuxBleScanner).
+# The dbus include dirs come from pkg-config; DBusError / DBusMessageIter are emitted as structs
+# (LinuxBleScanner treats them as opaque fixed-size buffers, so either form works).
+DBUS_CFLAGS="$(pkg-config --cflags dbus-1 2>/dev/null || true)"
+"$JEXTRACT" \
+  -t "$PKG" \
+  --header-class-name Dbus \
+  --output "$OUT" \
+  -l :libdbus-1.so.3 \
+  $DBUS_CFLAGS \
+  --include-function dbus_bus_get \
+  --include-function dbus_error_init \
+  --include-function dbus_error_is_set \
+  --include-function dbus_error_free \
+  --include-function dbus_message_new_method_call \
+  --include-function dbus_connection_send_with_reply_and_block \
+  --include-function dbus_message_unref \
+  --include-function dbus_message_iter_init \
+  --include-function dbus_message_iter_get_arg_type \
+  --include-function dbus_message_iter_recurse \
+  --include-function dbus_message_iter_next \
+  --include-function dbus_message_iter_get_basic \
+  --include-function dbus_message_iter_get_fixed_array \
+  --include-constant DBUS_BUS_SYSTEM \
+  --include-struct DBusError \
+  --include-struct DBusMessageIter \
+  "$DIR/warden_dbus.h"
+
+echo "wrote $OUT/${PKG//.//}/Dbus.java"
